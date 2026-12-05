@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bridge Lunch Wheel 2027 v1.0.3</title>
+<style>
+  :root {
+    --bg: #f6f3ee; --bg2: #efe9e0; --card: #fffdf9; --text: #2a2622; --muted: #7a7168;
+    --border: #e4dcd1; --accent: #2f4858; --accent-2: #e07a5f; --ok: #3d8b6e; --warn: #b5523b;
+    --shadow: 0 10px 30px rgba(60, 45, 30, .10);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1c20; --bg2: #22252b; --card: #262a31; --text: #f1ece4; --muted: #a8a196;
+      --border: #363b44; --accent: #9fc3d6; --accent-2: #f09a80; --ok: #7cc4a6; --warn: #f0927a;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    background: radial-gradient(1200px 600px at 10% -10%, var(--bg2), transparent 60%), var(--bg);
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 18px; }
+  header h1 { margin: 0; font-size: 1.6rem; letter-spacing: -.01em; }
+  header h1 span { color: var(--accent-2); }
+  .hright { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ver { font-size: .78rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; }
+  .tagline { width: 100%; margin: 0; color: var(--muted); font-size: .92rem; }
+
+  /* Sound controls */
+  .snd { display: flex; align-items: center; gap: 8px; }
+  .snd .btn { padding: 5px 12px; font-size: .88rem; white-space: nowrap; }
+  .snd .btn[aria-pressed="false"] { color: var(--muted); }
+  .snd input[type=range] { width: 88px; accent-color: var(--accent); cursor: pointer; }
+  .snd input[type=range]:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* Mode selector */
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .mode {
+    text-align: left; border: 1.5px solid var(--border); background: var(--card); color: var(--text);
+    border-radius: 14px; padding: 12px 14px; cursor: pointer; font: inherit; box-shadow: var(--shadow);
+    transition: transform .12s ease, border-color .12s ease;
+  }
+  .mode:hover:not(:disabled) { transform: translateY(-2px); }
+  .mode .t { font-weight: 700; font-size: 1.02rem; display: block; }
+  .mode .d { color: var(--muted); font-size: .8rem; display: block; margin-top: 2px; }
+  .mode[aria-pressed="true"] { border-color: var(--mc); background: color-mix(in srgb, var(--mc) 12%, var(--card)); }
+  .mode[aria-pressed="true"] .t { color: var(--mc); }
+  .mode:disabled { opacity: .6; cursor: not-allowed; }
+
+  main { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; justify-content: center; }
+  .stage { flex: 1 1 400px; max-width: 540px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .wheel-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; }
+  #wheel { width: 100%; height: 100%; display: block; }
+  .pointer { position: absolute; left: 50%; top: -4px; width: 40px; height: 50px; transform: translateX(-50%); z-index: 2; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+  .pointer.flick { animation: flick .09s ease-out; transform-origin: 50% 20%; }
+  @keyframes flick { 0% { transform: translateX(-50%) rotate(-14deg); } 100% { transform: translateX(-50%) rotate(0); } }
+
+  .btn {
+    font: inherit; text-decoration: none; display: inline-block; cursor: pointer; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); padding: 8px 14px;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); }
+  .btn[hidden] { display: none !important; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+  .spin {
+    font: inherit; font-weight: 700; font-size: 1.15rem; letter-spacing: .04em; cursor: pointer;
+    background: var(--accent); color: var(--card); border: none; border-radius: 999px; padding: 13px 46px;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .spin:hover:not(:disabled) { filter: brightness(1.08); }
+
+  .result {
+    width: 100%; min-height: 92px; text-align: center; border-radius: 16px; padding: 12px 14px;
+    background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow);
+  }
+  .result .label { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .1em; }
+  .result .zh { color: var(--muted); font-size: .92rem; margin-top: 2px; min-height: 1.1em; }
+  .result .winner { font-size: 1.65rem; font-weight: 700; margin-top: 4px; word-break: break-word; }
+  .result .acts { display: flex; gap: 8px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+  .result .acts[hidden] { display: none; }
+  .vetoed { font-size: .82rem; color: var(--muted); margin-top: 6px; }
+
+  .panel { flex: 1 1 340px; max-width: 470px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); }
+  .panel h2 { margin: 0 0 2px; font-size: 1.08rem; }
+  .hint { color: var(--muted); font-size: .83rem; margin: 0 0 12px; }
+  .head, .row { display: grid; grid-template-columns: 16px 1fr 62px 44px 26px 26px; gap: 6px; align-items: center; }
+  .head { color: var(--muted); font-size: .72rem; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .05em; }
+  .row { margin-bottom: 7px; }
+  .item.out .row input { text-decoration: line-through; opacity: .55; }
+  .detail { display: grid; grid-template-columns: 1fr 1.7fr; gap: 6px; margin: 0 0 8px 22px; }
+  .detail[hidden] { display: none; }
+  .detail input { width: 100%; min-width: 0; font: inherit; font-size: .84rem; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+  .lnk { font: inherit; cursor: pointer; background: none; border: none; font-size: .95rem; padding: 4px 0; opacity: .4; }
+  .lnk.has { opacity: 1; }
+  .item { margin-bottom: 0; }
+  .swatch { width: 14px; height: 14px; border-radius: 4px; }
+  .row input { width: 100%; min-width: 0; font: inherit; font-size: .92rem; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+  .pct { color: var(--muted); font-size: .8rem; text-align: right; }
+  .del { font: inherit; cursor: pointer; background: none; border: none; color: var(--warn); font-size: 1rem; padding: 4px 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .msg { font-size: .84rem; margin-top: 8px; min-height: 1.2em; color: var(--warn); }
+  .msg.ok { color: var(--ok); }
+  .note { margin-top: 14px; font-size: .78rem; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 10px; }
+  .note + .note { margin-top: 6px; border-top: none; padding-top: 0; }
+  #importFile { display: none; }
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+
+  @media (max-width: 520px) {
+    .modes { grid-template-columns: 1fr; }
+    .mode .d { display: inline; margin-left: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .pointer.flick { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="blw-root">
+  <header>
+    <h1>🍜 Bridge Lunch Wheel <span>2027</span></h1>
+    <div class="hright">
+      <div class="snd" role="group" aria-label="Sound">
+        <button type="button" class="btn" id="sndBtn" aria-pressed="true">🔊 Sound on</button>
+        <input type="range" id="vol" min="0" max="100" step="5" value="60" aria-label="Volume">
+      </div>
+      <span class="ver">v1.0.3</span>
+    </div>
+    <p class="tagline">Pick how long you've got, then let the wheel decide.</p>
+  </header>
+
+  <div class="modes" role="group" aria-label="Lunch duration">
+    <button type="button" class="mode" data-mode="m30" style="--mc:#e07a5f"><span class="t">⚡ 30-min express</span><span class="d">Quick bite nearby</span></button>
+    <button type="button" class="mode" data-mode="m60" style="--mc:#3d8b6e"><span class="t">🍽️ 1-hour</span><span class="d">Festival Walk &amp; Nam Shan</span></button>
+    <button type="button" class="mode" data-mode="m90" style="--mc:#5b6bb5"><span class="t">☕ 1.5-hour chill</span><span class="d">Take the MTR somewhere</span></button>
+  </div>
+
+  <main>
+    <section class="stage">
+      <div class="wheel-wrap">
+        <svg class="pointer" id="pointer" viewBox="0 0 40 50" aria-hidden="true">
+          <path d="M20 49 L3 14 A19 19 0 1 1 37 14 Z" fill="#2f4858" stroke="#fffdf9" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="20" cy="18" r="5.5" fill="#fffdf9"/>
+        </svg>
+        <canvas id="wheel" role="img" aria-label="Lunch options wheel"></canvas>
+      </div>
+      <button id="spinBtn" class="spin" type="button">SPIN</button>
+      <div class="result" aria-live="polite">
+        <div class="label" id="resLabel">Ready when you are</div>
+        <div class="winner" id="resWinner">—</div>
+        <div class="zh" id="resZh"></div>
+        <div class="acts" id="resActs" hidden>
+          <a class="btn" id="resLink" target="_blank" rel="noopener noreferrer" hidden>View on Festival Walk ↗</a>
+          <button type="button" class="btn" id="vetoBtn">🙅 Veto &amp; respin</button>
+        </div>
+        <div class="vetoed" id="vetoed"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 id="panelTitle">Options</h2>
+      <p class="hint">Each time mode has its own list. A higher weight gives a bigger slice and a higher chance. Tap 🔗 on a row to add a Chinese name or a web link.</p>
+      <div class="head"><span></span><span>Name</span><span>Weight</span><span style="text-align:right">Chance</span><span></span><span></span></div>
+      <div id="list"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="addBtn">+ Add</button>
+        <button type="button" class="btn" id="resetBtn">Reset this mode</button>
+        <button type="button" class="btn" id="exportBtn">Export lists</button>
+        <button type="button" class="btn" id="importBtn">Import lists</button>
+        <input type="file" id="importFile" accept=".json,application/json">
+      </div>
+      <div class="msg" id="msg" role="status"></div>
+      <p class="note">💡 Edits only save when this file is opened from your computer (download it, then double-click it). The OneDrive or Teams preview won't keep your changes. To share your lists, click Export and post the .json file in the chat. Others can then Import it.</p>
+      <p class="note">🔊 The wheel ticks as it passes each slice, with a short fanfare for the winner. Use the button at the top to mute, and the slider for volume. On an iPhone, silent mode may mute it.</p>
+    </section>
+  </main>
+</div>
+<canvas id="confetti"></canvas>
+<script>
+(function () {
+  'use strict';
+  var KEY = 'bridgeLunchWheel.2027.v1';
+  var TAU = Math.PI * 2;
+  var MODE_NAMES = { m30: '⚡ 30-min express', m60: '🍽️ 1-hour', m90: '☕ 1.5-hour chill' };
+  var FW = 'https://www.festivalwalk.com.hk/zh-hk/shop/';
+  function eq(names) { return names.map(function (n) { return { name: n, weight: 10 }; }); }
+  function fw(name, zh, slug, shop) { return { name: name, zh: zh, shop: shop, url: FW + slug, weight: 10 }; }
+  var DEFAULTS = {
+    m30: eq(['Food court', 'Taste', "McDonald's", 'MUJI Café']),
+    m60: [
+      fw('EXP', '', 'exp', 'UG-23'),
+      fw('ASAM Chicken Rice', '亞參雞飯', 'asam-chicken-rice', 'L2-28'),
+      fw('Bliss Chinese Cuisine', '王家沙．花好月圓', 'bliss-chinese-cuisine-by-wang-jia-sha', 'G-23'),
+      fw('Konjiki Hototogisu', '金色不如帰', 'konjiki-hototogisu', 'LG2-25'),
+      fw('Men Wah Bing Teng', '敏華冰廳', 'men-wah-bing-teng', 'L2-28'),
+      fw('Modern Shanghai Imperial', '御．家上海', 'modern-shanghai-imperial', 'L1-20'),
+      fw('On-Yasai', '温野菜', 'on-yasai', 'LG1-29'),
+      fw('Pho Le', '錦麗', 'pho-le', 'L2-28'),
+      fw('Tai Er Sauerkraut Fish', '太二老壇子酸菜魚', 'tai-er-chinese-sauerkraut-fish', 'L1-18'),
+      fw('Tasty Congee & Noodle', '正斗粥麵專家', 'tasty-congee-noodle-wantun-shop', 'L1-19'),
+      fw("Dan Ryan's Chicago Grill", "Dan Ryan's 芝加哥餐廳", 'dan-ryans-chicago-grill', 'LG2-28'),
+      fw('simplylife', '', 'simplylife', 'L2-30'),
+      fw('Five Guys', '', 'five-guys', 'L2-43'),
+      { name: 'Nam Shan', weight: 10 }
+    ],
+    m90: eq(['Lok Fu', 'Tai Wai', 'Mong Kok East', 'Prince Edward'])
+  };
+  // Lists shipped in earlier versions: replaced automatically if the user never edited them
+  var OLD_M60 = [
+    ['EXP', 'Simplylife Bakery Cafe', 'An Nam', 'Ramen House Konjiki Hototogisu', 'Tong Tong Town', 'Terrace in seaside', "Dan Ryan's Chicago Grill", 'Nam Shan'],
+    ['EXP', 'Simplylife Bakery Cafe', 'An Nam', 'Ramen House Konjiki Hototogisu', 'Tong Tong Town', 'Terrace in seaside', "Dan Ryan's Chicago Grill", 'Pho Le', 'On-Yasai', 'Nam Shan']
+  ];
+  function sameNames(list, names) {
+    if (list.length !== names.length) return false;
+    for (var i = 0; i < names.length; i++) if (list[i].name !== names[i]) return false;
+    return true;
+  }
+  function cleanUrl(u) { u = String(u == null ? '' : u).trim(); return /^https?:\/\/\S+$/i.test(u) ? u.slice(0, 300) : ''; }
+  // Muted, harmonious palette
+  var PALETTE = ['#e07a5f', '#3d8b6e', '#f2cc8f', '#5b6bb5', '#81b29a', '#c06c84',
+                 '#2f4858', '#f4a261', '#6d597a', '#88a2aa', '#b5838d', '#a3b18a',
+                 '#bc4749', '#577590', '#d4a373', '#6a994e'];
+
+  var state = load();
+  var vetoed = { m30: [], m60: [], m90: [] }; // per session only
+  var rot = 0, spinning = false, lastWinner = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var canvas = $('wheel'), ctx = canvas.getContext('2d');
+  var listEl = $('list'), msgEl = $('msg');
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function sanitizeList(arr) {
+    if (!Array.isArray(arr)) return null;
+    var out = [];
+    for (var i = 0; i < arr.length && out.length < 30; i++) {
+      var o = arr[i] || {};
+      var w = +o.weight;
+      var it = { name: String(o.name == null ? '' : o.name).slice(0, 40), weight: isFinite(w) && w >= 0 ? Math.min(w, 1e6) : 1 };
+      if (o.zh) it.zh = String(o.zh).slice(0, 40);
+      if (o.shop) it.shop = String(o.shop).slice(0, 12);
+      var uu = cleanUrl(o.url); if (uu) it.url = uu;
+      out.push(it);
+    }
+    return out;
+  }
+  function load() {
+    var s = { mode: 'm30', lists: clone(DEFAULTS), sound: true, vol: 60 };
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (p && p.lists) {
+          ['m30', 'm60', 'm90'].forEach(function (m) {
+            var l = sanitizeList(p.lists[m]); if (!l) return;
+            if (m === 'm60' && (sameNames(l, OLD_M60[0]) || sameNames(l, OLD_M60[1]))) return; // untouched old default -> use new one
+            s.lists[m] = l;
+          });
+        }
+        if (p && MODE_NAMES[p.mode]) s.mode = p.mode;
+        if (p && p.sound === false) s.sound = false;
+        if (p && isFinite(+p.vol)) s.vol = Math.max(0, Math.min(100, Math.round(+p.vol)));
+      }
+    } catch (e) { }
+    return s;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { } }
+
+  function items() { return state.lists[state.mode]; }
+  function isVetoed(o) { return vetoed[state.mode].indexOf(o) >= 0; }
+  function active() { return items().filter(function (o) { return o.weight > 0 && o.name.trim() !== '' && !isVetoed(o); }); }
+  function total(arr) { return arr.reduce(function (s, o) { return s + o.weight; }, 0); }
+  function colorOf(o) { var i = items().indexOf(o); return PALETTE[(i < 0 ? 0 : i) % PALETTE.length]; }
+  function textColor(hex) {
+    var r = parseInt(hex.substr(1, 2), 16), g = parseInt(hex.substr(3, 2), 16), b = parseInt(hex.substr(5, 2), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 170 ? '#2a2622' : '#ffffff';
+  }
+
+  /* ---------- Sound (Web Audio, no audio files needed) ---------- */
+  var Snd = (function () {
+    var ac = null, master = null, lastTick = 0, noiseBuf = null;
+    function ensure() {
+      if (!state.sound || state.vol <= 0) return null;
+      if (!ac) {
+        var C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return null;
+        try { ac = new C(); master = ac.createGain(); master.connect(ac.destination); } catch (e) { ac = null; return null; }
+      }
+      if (ac.state === 'suspended' && ac.resume) { try { ac.resume(); } catch (e) { } }
+      var v = state.vol / 100;
+      master.gain.value = v * v; // gentler curve than linear
+      return ac;
+    }
+    function tone(freq, t0, dur, type, peak, freqEnd) {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t0);
+      if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(master);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    }
+    return {
+      unlock: function () { ensure(); },
+      tick: function () {
+        if (!ensure()) return;
+        var t = ac.currentTime;
+        if (t - lastTick < 0.022) return; // avoid a buzz when slices fly past quickly
+        lastTick = t;
+        tone(1800 * (0.97 + Math.random() * 0.06), t, 0.035, 'triangle', 0.5, 1100);
+      },
+      whoosh: function () {
+        if (!ensure()) return;
+        var t = ac.currentTime, len = Math.floor(ac.sampleRate * 0.7);
+        if (!noiseBuf || noiseBuf.length !== len) {
+          noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+          var d = noiseBuf.getChannelData(0);
+          for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        }
+        var src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+        src.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = 1.2;
+        f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2200, t + 0.6);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.35, t + 0.18);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.68);
+        src.connect(f); f.connect(g); g.connect(master);
+        src.start(t); src.stop(t + 0.7);
+      },
+      win: function () {
+        if (!ensure()) return;
+        var t = ac.currentTime, n = [523.25, 659.25, 783.99, 1046.5];
+        for (var i = 0; i < n.length; i++) tone(n[i], t + i * 0.11, 0.38, 'triangle', 0.45);
+        var tc = t + 0.36; // final chord
+        tone(523.25, tc, 0.9, 'triangle', 0.3); tone(659.25, tc, 0.9, 'triangle', 0.28);
+        tone(783.99, tc, 0.9, 'triangle', 0.28); tone(1046.5, tc, 0.9, 'sine', 0.3);
+      },
+      veto: function () {
+        if (!ensure()) return;
+        var t = ac.currentTime;
+        tone(246.94, t, 0.22, 'sawtooth', 0.22, 160);
+        tone(185.0, t + 0.2, 0.34, 'sawtooth', 0.22, 110);
+      },
+      blip: function () {
+        if (!ensure()) return;
+        tone(880, ac.currentTime, 0.07, 'sine', 0.3, 1180);
+      }
+    };
+  })();
+
+  function renderSound() {
+    var b = $('sndBtn');
+    b.textContent = state.sound ? '🔊 Sound on' : '🔇 Sound off';
+    b.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
+    $('vol').value = state.vol;
+    $('vol').disabled = !state.sound;
+  }
+  $('sndBtn').addEventListener('click', function () {
+    state.sound = !state.sound; save(); renderSound();
+    if (state.sound) { Snd.blip(); if (state.vol <= 0) msg('Volume is at 0. Move the slider to hear sound.'); }
+  });
+  var volTimer = null;
+  $('vol').addEventListener('input', function () {
+    state.vol = Math.max(0, Math.min(100, parseInt(this.value, 10) || 0)); save();
+    clearTimeout(volTimer); volTimer = setTimeout(function () { Snd.blip(); }, 120);
+  });
+
+  /* ---------- Wheel ---------- */
+  function sizeCanvas() {
+    var w = canvas.getBoundingClientRect().width, dpr = window.devicePixelRatio || 1;
+    var s = Math.max(Math.round(w * dpr), 10);
+    if (canvas.width !== s) { canvas.width = s; canvas.height = s; }
+  }
+  function draw() {
+    sizeCanvas();
+    var W = canvas.width, c = W / 2, R = W / 2 - W * 0.03;
+    ctx.clearRect(0, 0, W, W);
+    var arr = active(), T = total(arr);
+
+    // soft shadow + rim
+    ctx.save(); ctx.shadowColor = 'rgba(40,30,20,.22)'; ctx.shadowBlur = W * 0.03; ctx.shadowOffsetY = W * 0.012;
+    ctx.beginPath(); ctx.arc(c, c, R + W * 0.014, 0, TAU); ctx.fillStyle = '#fffdf9'; ctx.fill(); ctx.restore();
+
+    if (!arr.length || T <= 0) {
+      ctx.beginPath(); ctx.arc(c, c, R, 0, TAU); ctx.fillStyle = '#e4dcd1'; ctx.fill();
+      ctx.fillStyle = '#7a7168'; ctx.font = '600 ' + W * 0.042 + 'px Segoe UI, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('Add some options', c, c); return;
+    }
+    var start = rot - Math.PI / 2;
+    for (var i = 0; i < arr.length; i++) {
+      var ang = arr[i].weight / T * TAU, a0 = start, a1 = start + ang, col = colorOf(arr[i]);
+      ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, R, a0, a1); ctx.closePath();
+      ctx.fillStyle = col; ctx.fill();
+      ctx.lineWidth = Math.max(2, W * 0.005); ctx.strokeStyle = '#fffdf9'; ctx.stroke();
+
+      ctx.save(); ctx.translate(c, c); ctx.rotate((a0 + a1) / 2);
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = textColor(col);
+      var fs = Math.min(W * 0.046, R * Math.sin(Math.min(ang, Math.PI) / 2) * 0.62);
+      fs = Math.max(fs, W * 0.022);
+      ctx.font = '600 ' + fs + 'px Segoe UI, Arial, sans-serif';
+      var maxW = R * 0.68, t = arr[i].name.trim(), minFs = W * 0.024;
+      while (fs > minFs && ctx.measureText(t).width > maxW) { fs *= 0.93; ctx.font = '600 ' + fs + 'px Segoe UI, Arial, sans-serif'; }
+      if (ctx.measureText(t).width > maxW) {
+        while (t.length > 2 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+        t = t.replace(/\s+$/, '') + '…';
+      }
+      ctx.fillText(t, R - W * 0.035, 0); ctx.restore();
+      start = a1;
+    }
+    // hub
+    ctx.beginPath(); ctx.arc(c, c, W * 0.07, 0, TAU); ctx.fillStyle = '#fffdf9'; ctx.fill();
+    ctx.beginPath(); ctx.arc(c, c, W * 0.035, 0, TAU); ctx.fillStyle = '#2f4858'; ctx.fill();
+  }
+
+  function pick(arr) {
+    var r = Math.random() * total(arr), acc = 0;
+    for (var i = 0; i < arr.length; i++) { acc += arr[i].weight; if (r < acc) return i; }
+    return arr.length - 1;
+  }
+  function atPointer(arr, rotation) {
+    var T = total(arr), p = ((-rotation % TAU) + TAU) % TAU, acc = 0;
+    for (var i = 0; i < arr.length; i++) { acc += arr[i].weight / T * TAU; if (p < acc) return i; }
+    return arr.length - 1;
+  }
+
+  function flickPointer() {
+    var p = $('pointer');
+    p.classList.remove('flick'); void p.getBoundingClientRect(); p.classList.add('flick');
+  }
+
+  function spin() {
+    if (spinning) return;
+    var arr = active();
+    if (arr.length < 1) { msg('Nothing left on the wheel. Add options or clear the vetoes.'); return; }
+    msg('');
+    spinning = true; lock(true);
+    Snd.unlock(); Snd.whoosh();
+    $('resLabel').textContent = 'Spinning…'; $('resWinner').textContent = '…'; $('resZh').textContent = ''; $('resActs').hidden = true;
+
+    var T = total(arr), w = pick(arr), before = 0;
+    for (var i = 0; i < w; i++) before += arr[i].weight / T * TAU;
+    var target = before + arr[w].weight / T * TAU * (0.12 + Math.random() * 0.76);
+    var wanted = ((-target % TAU) + TAU) % TAU, cur = ((rot % TAU) + TAU) % TAU;
+    var delta = ((wanted - cur) % TAU + TAU) % TAU + TAU * (5 + Math.floor(Math.random() * 3));
+    var r0 = rot, dur = 5200, t0 = null, lastIdx = atPointer(arr, rot);
+    function frame(ts) {
+      if (t0 === null) t0 = ts;
+      var t = Math.min((ts - t0) / dur, 1);
+      rot = r0 + delta * (1 - Math.pow(1 - t, 4));
+      draw();
+      var ix = atPointer(arr, rot);
+      if (ix !== lastIdx) { lastIdx = ix; Snd.tick(); flickPointer(); }
+      if (t < 1) requestAnimationFrame(frame); else done(arr);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function done(arr) {
+    spinning = false; lock(false);
+    lastWinner = arr[atPointer(arr, rot)];
+    $('resLabel').textContent = "Today's lunch";
+    $('resWinner').textContent = '🎉 ' + lastWinner.name.trim();
+    var sub = [lastWinner.zh, lastWinner.shop ? 'Shop ' + lastWinner.shop : ''].filter(Boolean).join(' · ');
+    $('resZh').textContent = sub;
+    var lk = $('resLink');
+    if (lastWinner.url) {
+      lk.href = lastWinner.url;
+      lk.textContent = /festivalwalk\.com\.hk/i.test(lastWinner.url) ? 'View on Festival Walk ↗' : 'Open link ↗';
+      lk.hidden = false;
+    } else { lk.removeAttribute('href'); lk.hidden = true; }
+    $('vetoBtn').hidden = active().length < 2;
+    $('resActs').hidden = lk.hidden && $('vetoBtn').hidden;
+    $('spinBtn').textContent = 'SPIN AGAIN';
+    Snd.win();
+    confetti();
+  }
+
+  function veto() {
+    if (!lastWinner || spinning) return;
+    vetoed[state.mode].push(lastWinner);
+    lastWinner = null;
+    Snd.veto();
+    renderList(); draw(); renderVetoed();
+    spin();
+  }
+  function renderVetoed() {
+    var v = vetoed[state.mode].filter(function (o) { return items().indexOf(o) >= 0; });
+    vetoed[state.mode] = v;
+    var el = $('vetoed'); el.innerHTML = '';
+    if (!v.length) return;
+    el.appendChild(document.createTextNode('Vetoed: ' + v.map(function (o) { return o.name; }).join(', ') + ' · '));
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.padding = '2px 8px'; b.style.fontSize = '.8rem';
+    b.textContent = 'Bring back all';
+    b.addEventListener('click', function () { vetoed[state.mode] = []; renderList(); draw(); renderVetoed(); });
+    el.appendChild(b);
+  }
+
+  /* ---------- Modes ---------- */
+  function setMode(m) {
+    if (spinning || !MODE_NAMES[m]) return;
+    state.mode = m; save(); lastWinner = null;
+    var btns = document.querySelectorAll('#blw-root .mode');
+    for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-mode') === m ? 'true' : 'false');
+    $('panelTitle').textContent = 'Options · ' + MODE_NAMES[m];
+    $('resLabel').textContent = 'Ready when you are'; $('resWinner').textContent = '—'; $('resZh').textContent = ''; $('resActs').hidden = true;
+    $('spinBtn').textContent = 'SPIN';
+    renderList(); draw(); renderVetoed(); msg('');
+  }
+
+  /* ---------- Editor ---------- */
+  function msg(t, ok) { msgEl.textContent = t; msgEl.className = 'msg' + (ok ? ' ok' : ''); }
+  function lock(d) {
+    var els = document.querySelectorAll('#blw-root .panel input, #blw-root .panel button, #blw-root .mode, #blw-root .vetoed button, #spinBtn');
+    for (var i = 0; i < els.length; i++) els[i].disabled = d;
+  }
+  function updatePct() {
+    var T = total(active()), rows = listEl.children, list = items();
+    for (var i = 0; i < rows.length; i++) {
+      var o = list[i], on = o.weight > 0 && o.name.trim() !== '' && !isVetoed(o);
+      rows[i].querySelector('.pct').textContent = on && T > 0 ? Math.round(o.weight / T * 1000) / 10 + '%' : '–';
+    }
+  }
+  function renderList() {
+    listEl.innerHTML = '';
+    items().forEach(function (o, i) {
+      var item = document.createElement('div'); item.className = 'item' + (isVetoed(o) ? ' out' : '');
+      var row = document.createElement('div'); row.className = 'row';
+      var sw = document.createElement('span'); sw.className = 'swatch'; sw.style.background = colorOf(o);
+      var nm = document.createElement('input'); nm.type = 'text'; nm.value = o.name; nm.maxLength = 40;
+      nm.setAttribute('aria-label', 'Option ' + (i + 1) + ' name');
+      nm.addEventListener('input', function () { o.name = nm.value; save(); updatePct(); draw(); });
+      var wt = document.createElement('input'); wt.type = 'number'; wt.min = '0'; wt.step = 'any'; wt.value = o.weight;
+      wt.setAttribute('aria-label', 'Option ' + (i + 1) + ' weight');
+      wt.addEventListener('input', function () {
+        var v = parseFloat(wt.value); o.weight = isFinite(v) && v >= 0 ? Math.min(v, 1e6) : 0; save(); updatePct(); draw();
+      });
+      var pct = document.createElement('span'); pct.className = 'pct';
+
+      var det = document.createElement('div'); det.className = 'detail'; det.hidden = true;
+      var zh = document.createElement('input'); zh.type = 'text'; zh.maxLength = 40; zh.placeholder = '中文名 (optional)'; zh.value = o.zh || '';
+      zh.setAttribute('aria-label', 'Option ' + (i + 1) + ' Chinese name');
+      zh.addEventListener('input', function () { o.zh = zh.value.trim(); if (!o.zh) delete o.zh; save(); });
+      var ur = document.createElement('input'); ur.type = 'url'; ur.maxLength = 300; ur.placeholder = 'https://… (optional link)'; ur.value = o.url || '';
+      ur.setAttribute('aria-label', 'Option ' + (i + 1) + ' link');
+      var lnk = document.createElement('button'); lnk.type = 'button'; lnk.className = 'lnk' + (o.url || o.zh ? ' has' : '');
+      lnk.textContent = '🔗'; lnk.setAttribute('aria-label', 'Edit Chinese name and link for ' + (o.name || 'option'));
+      lnk.addEventListener('click', function () { det.hidden = !det.hidden; if (!det.hidden) ur.focus(); });
+      ur.addEventListener('input', function () {
+        var c = cleanUrl(ur.value); if (c) o.url = c; else delete o.url;
+        lnk.className = 'lnk' + (o.url || o.zh ? ' has' : ''); save();
+      });
+      ur.addEventListener('change', function () {
+        if (ur.value.trim() && !cleanUrl(ur.value)) msg('Links must start with http:// or https://');
+        else msg('');
+      });
+      det.appendChild(zh); det.appendChild(ur);
+
+      var del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = '✕';
+      del.setAttribute('aria-label', 'Remove ' + (o.name || 'option'));
+      del.addEventListener('click', function () { items().splice(items().indexOf(o), 1); save(); renderList(); draw(); renderVetoed(); });
+      row.appendChild(sw); row.appendChild(nm); row.appendChild(wt); row.appendChild(pct); row.appendChild(lnk); row.appendChild(del);
+      item.appendChild(row); item.appendChild(det);
+      listEl.appendChild(item);
+    });
+    updatePct();
+  }
+
+  $('addBtn').addEventListener('click', function () {
+    if (items().length >= 30) { msg('Maximum 30 options per mode.'); return; }
+    items().push({ name: 'New option', weight: 10 }); save(); renderList(); draw();
+    var ins = listEl.querySelectorAll('input[type=text]'); var last = ins[ins.length - 1]; if (last) { last.focus(); last.select(); }
+  });
+  $('resetBtn').addEventListener('click', function () {
+    state.lists[state.mode] = clone(DEFAULTS[state.mode]); vetoed[state.mode] = []; save(); renderList(); draw(); renderVetoed(); msg('Restored the default list for this mode.', true);
+  });
+  $('exportBtn').addEventListener('click', function () {
+    try {
+      var blob = new Blob([JSON.stringify({ app: 'BridgeLunchWheel2027', lists: state.lists }, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lunch_wheel_lists.json';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      msg('Exported lunch_wheel_lists.json', true);
+    } catch (e) { msg('Export failed in this browser.'); }
+  });
+  $('importBtn').addEventListener('click', function () { $('importFile').value = ''; $('importFile').click(); });
+  $('importFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var p = JSON.parse(rd.result), n = 0;
+        if (!p || !p.lists) throw 0;
+        ['m30', 'm60', 'm90'].forEach(function (m) { var l = sanitizeList(p.lists[m]); if (l) { state.lists[m] = l; n++; } });
+        if (!n) throw 0;
+        vetoed = { m30: [], m60: [], m90: [] }; save(); setMode(state.mode); msg('Imported lists.', true);
+      } catch (e) { msg('That file is not a valid Lunch Wheel export.'); }
+    };
+    rd.readAsText(f);
+  });
+  $('spinBtn').addEventListener('click', spin);
+  $('vetoBtn').addEventListener('click', veto);
+  var mbs = document.querySelectorAll('#blw-root .mode');
+  for (var k = 0; k < mbs.length; k++) mbs[k].addEventListener('click', function () { var m = this.getAttribute('data-mode'); if (m !== state.mode) Snd.blip(); setMode(m); });
+  window.addEventListener('resize', draw);
+
+  /* ---------- Confetti ---------- */
+  var cc = $('confetti'), cx = cc.getContext('2d'), parts = [], running = false;
+  function confetti() {
+    cc.width = window.innerWidth; cc.height = window.innerHeight;
+    for (var i = 0; i < 140; i++) {
+      var L = i % 2 === 0;
+      parts.push({ x: L ? cc.width * .12 : cc.width * .88, y: cc.height * .8, vx: (L ? 1 : -1) * (3 + Math.random() * 7),
+        vy: -(9 + Math.random() * 11), s: 5 + Math.random() * 6, r: Math.random() * TAU, vr: (Math.random() - .5) * .4,
+        c: PALETTE[Math.floor(Math.random() * PALETTE.length)], life: 0 });
+    }
+    if (!running) { running = true; requestAnimationFrame(cf); }
+  }
+  function cf() {
+    cx.clearRect(0, 0, cc.width, cc.height);
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var p = parts[i]; p.vy += .32; p.vx *= .995; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.life++;
+      cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.globalAlpha = Math.max(0, 1 - p.life / 170);
+      cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); cx.restore();
+      if (p.life > 170 || p.y > cc.height + 40) parts.splice(i, 1);
+    }
+    if (parts.length) requestAnimationFrame(cf); else { running = false; cx.clearRect(0, 0, cc.width, cc.height); }
+  }
+
+  renderSound();
+  setMode(state.mode);
+})();
+</script>
+</body>
+</html>
